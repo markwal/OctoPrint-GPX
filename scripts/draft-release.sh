@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# Run with bash under Linux/WSL. Does not publish the release.
+set -euo pipefail
+
+usage() {
+    cat <<'EOF'
+Usage: bash scripts/draft-release.sh VERSION [--previous TAG] [--dry-run]
+
+Tags HEAD, builds source assets, pushes the tag to origin, and creates a
+GitHub draft release in markwal/OctoPrint-GPX. VERSION must be X.Y.Z (no v).
+The default comparison is GitHub's latest published release.
+--dry-run prints commit-based notes without changing tags or building/uploading.
+Set PYTHON to a Python with setuptools installed (default: env/bin/python,
+if present, otherwise python3). Requires git, gh, a C compiler, and gh login.
+EOF
+}
+die() { echo "Error: $*" >&2; exit 1; }
+version=${1:-}
+if [[ "$version" == --help || "$version" == -h ]]; then usage; exit 0; fi
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { usage >&2; exit 1; }
+shift
+previous=
+dry_run=false
+while (($#)); do
+    case "$1" in
+        --previous) (($# >= 2)) || die '--previous requires a tag'; previous=$2; shift 2 ;;
+        --dry-run) dry_run=true; shift ;;
+        *) die "Unknown argument: $1" ;;
+    esac
+done
+cd "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
+repo=markwal/OctoPrint-GPX
+commit=$(git rev-parse HEAD)
+command -v gh >/dev/null || die 'Install GitHub CLI (gh) in WSL first.'
+if [[ -z "$previous" ]]; then
+    previous=$(gh api "repos/$repo/releases/latest" --jq .tag_name)
+fi
+git rev-parse --verify "refs/tags/$previous^{commit}" >/dev/null ||
+    die "Previous release tag $previous is missing locally; run git fetch origin --tags."
+git merge-base --is-ancestor "refs/tags/$previous" "$commit" ||
+    die "Previous release $previous is not an ancestor of HEAD."
+[[ $(git rev-parse "refs/tags/$previous^{commit}") != "$commit" ]] ||
+    die 'No commits since the previous release.'
+
+notes() {
+    printf '## Changes since %s\n\n' "$previous"
+    # Include commit bodies as well as subjects; omit merge wrapper commits.
+    git log --reverse --no-merges --format='- %s (%h)%n%w(0,2,2)%b%w(0,0,0)' \
+        "refs/tags/$previous..$commit"
+    printf '\nFull comparison: https://github.com/%s/compare/%s...%s\n' "$repo" "$previous" "$version"
+}
+if "$dry_run"; then
+    printf 'Would release %s at %s\n\n' "$version" "$commit"
+    notes
+    exit 0
+fi
+
+[[ -z $(git status --porcelain --untracked-files=normal) ]] ||
+    die 'Commit or stash local changes before releasing (including this script).'
+origin=$(git remote get-url --push origin)
+case "$origin" in
+    https://github.com/markwal/OctoPrint-GPX|https://github.com/markwal/OctoPrint-GPX.git|git@github.com:markwal/OctoPrint-GPX.git) ;;
+    *) die "Unexpected origin push URL: $origin" ;;
+esac
+gh auth status >/dev/null
+if gh release view "$version" --repo "$repo" >/dev/null 2>&1; then
+    die "Release $version already exists; inspect it before retrying."
+fi
+python=${PYTHON:-python3}
+if [[ -z ${PYTHON:-} && -x env/bin/python ]]; then python=env/bin/python; fi
+"$python" -c 'import setuptools' || die 'Selected Python needs setuptools.'
+git submodule update --init --recursive
+[[ -z $(git status --porcelain --untracked-files=normal) ]] || die 'Submodules are dirty.'
+mkdir -p GPX/build
+(cd GPX/build && ../configure)
+
+# Existing tags may be reused after a failed build, but never moved.
+if git show-ref --verify --quiet "refs/tags/$version"; then
+    [[ $(git rev-parse "refs/tags/$version^{commit}") == "$commit" ]] ||
+        die "Tag $version already points at another commit."
+else
+    git tag -a "$version" "$commit" -m "Release $version"
+fi
+actual=$("$python" setup.py --version | tail -n 1)
+[[ "$actual" == "$version" ]] || die "Versioneer reports $actual, expected $version."
+out="dist/release-$version"
+mkdir -p "$out"
+notes > "$out/release-notes.md"
+# Old distutils can leave this generated file behind; preserve a preexisting one.
+had_manifest=false
+[[ ! -e MANIFEST ]] || had_manifest=true
+cleanup() { if ! "$had_manifest"; then rm -f -- MANIFEST; fi; }
+trap cleanup EXIT
+"$python" setup.py sdist --formats=gztar --dist-dir "$out"
+cp "$out/OctoPrint-GPX-$version.tar.gz" "$out/OctoPrint-GPX.tar.gz"
+cp "$out/OctoPrint-GPX.tar.gz" "$out/OctoPrint-GPX.tgz"
+"$python" - "$out/OctoPrint-GPX.tar.gz" "$version" <<'PY'
+import sys, tarfile
+with tarfile.open(sys.argv[1]) as archive:
+    root = 'OctoPrint-GPX-' + sys.argv[2] + '/'
+    for path in ('PKG-INFO', 'setup.py', 'GPX/src/pymodule/gpxmodule.c',
+                 'GPX/build/src/shared/config.h'):
+        archive.getmember(root + path)
+    metadata = archive.extractfile(root + 'PKG-INFO').read().decode()
+    assert 'Version: ' + sys.argv[2] + '\n' in metadata
+PY
+[[ $(git rev-parse HEAD) == "$commit" ]] || die 'HEAD changed during the build.'
+git push origin "refs/tags/$version:refs/tags/$version"
+gh release create "$version" --repo "$repo" --draft --target "$commit" \
+    --title "$version" --notes-file "$out/release-notes.md" \
+    "$out/OctoPrint-GPX.tar.gz" "$out/OctoPrint-GPX.tgz"
+printf '\nDraft created. Review its notes and assets on GitHub before publishing.\n'

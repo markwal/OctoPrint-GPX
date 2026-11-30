@@ -51,6 +51,40 @@ FlashForge Creator Pro running Sailfish 7.7
     understand gcode and GPX running in OctoPrint can't help the firmware with
     it directly on the SD card.
 
+## Preparing a release (Linux / WSL)
+
+Install GitHub CLI (`gh`) and authenticate with `gh auth login`. Use a Python
+environment with setuptools installed; the script uses `env/bin/python` if it
+exists, or `python3`. Set `PYTHON` to select another interpreter.
+
+Commit the release changes, fetch tags, then preview the release notes:
+
+```bash
+git fetch origin --tags
+bash scripts/draft-release.sh 2.6.9 --dry-run
+```
+
+Replace `2.6.9` with the intended version. The script compares HEAD with GitHub's
+latest published release and uses commit subjects and bodies for the notes,
+excluding merge commits. Override the comparison with `--previous 2.6.8`.
+
+```bash
+bash scripts/draft-release.sh 2.6.9
+```
+
+This requires a clean checkout, initializes the pinned GPX submodule, generates
+its configuration header, creates an annotated tag at HEAD, and builds the
+source distribution. It pushes the tag to origin and creates a **draft** GitHub
+release with `OctoPrint-GPX.tar.gz` and an identical `OctoPrint-GPX.tgz` attached.
+Review and publish the draft on GitHub. No Raspberry Pi build is needed: the
+extension is compiled on the destination during installation.
+
+The assets and editable notes are also saved in `dist/release-VERSION/`. A failed
+run can leave a local or pushed tag; rerunning accepts that tag only if it still
+points at HEAD. An existing GitHub release causes the script to stop rather than
+overwrite it. If upload fails partway through, inspect the draft and upload any
+missing assets from that directory.
+
 ## Known issues
 * Upload to SD doesn't work. It can't work directly because SailFish removed
   that feature to save bytes. Probably a good call since who wants to wait for
