@@ -123,6 +123,13 @@ class GPXPlugin(
 				except:
 					# oh well, it was worth a try
 					self._logger.debug("Failed to discover port via /dev/serial/by-id")
+			# OctoPrint 2.x may pass the baudrate as a string (e.g. "115200"),
+			# but the gpx C extension requires an int
+			if baudrate is not None and not isinstance(baudrate, int):
+				try:
+					baudrate = int(baudrate)
+				except (TypeError, ValueError):
+					baudrate = 0
 			if not baudrate:
 				baudrate = 115200
 			if port is None or port == 'AUTO' or baudrate is None or baudrate == 0:
