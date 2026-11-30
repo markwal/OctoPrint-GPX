@@ -59,7 +59,7 @@ fi
     die 'Commit or stash local changes before releasing (including this script).'
 origin=$(git remote get-url --push origin)
 case "$origin" in
-    https://github.com/markwal/OctoPrint-GPX|https://github.com/markwal/OctoPrint-GPX.git|git@github.com:markwal/OctoPrint-GPX.git) ;;
+    https://github.com/markwal/OctoPrint-GPX|https://github.com/markwal/OctoPrint-GPX.git|git@github.com:markwal/OctoPrint-GPX|git@github.com:markwal/OctoPrint-GPX.git) ;;
     *) die "Unexpected origin push URL: $origin" ;;
 esac
 gh auth status >/dev/null

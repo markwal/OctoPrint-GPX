@@ -26,7 +26,7 @@ class DraftReleaseTest(unittest.TestCase):
             git('init', '-q')
             git('config', 'user.name', 'Release Test')
             git('config', 'user.email', 'test@example.com')
-            git('remote', 'add', 'origin', 'https://github.com/markwal/OctoPrint-GPX.git')
+            git('remote', 'add', 'origin', 'git@github.com:markwal/OctoPrint-GPX')
             (repo / 'scripts').mkdir()
             shutil.copyfile(script, repo / 'scripts/draft-release.sh')
             (repo / '.gitignore').write_text('dist/\nGPX/build/\n')
