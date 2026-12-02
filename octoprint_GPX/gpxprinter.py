@@ -191,6 +191,17 @@ class GpxPrinter():
 
 	def cancel(self):
 		self._logger.warn("Cancelling build %s", "by the printer" if self._bot_cancelled else "by OctoPrint")
+		if not self._bot_cancelled:
+			# M108 (abort heatup on cancel) stops the bot, but doesn't reset GPX's
+			# build state. Without this abort, the (@clear_cancel) from the
+			# afterPrintCancelled script leaves GPX waiting for an abort call
+			# (waitForCancelSync) that never comes, so it stops sending "ok" and
+			# OctoPrint stays in "Cancelling" forever.
+			try:
+				self._logger.debug("abort")
+				self._append(gpx.abort())
+			except Exception as e:
+				self._logger.warn("gpx.abort raised exception = %s" % e)
 		self._bot_cancelled = False;
 
 	def close(self):
