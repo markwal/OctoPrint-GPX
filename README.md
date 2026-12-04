@@ -70,6 +70,17 @@ Replace `2.6.9` with the intended version. The script compares HEAD with GitHub'
 latest published release and uses commit subjects and bodies for the notes,
 excluding merge commits. Override the comparison with `--previous 2.6.8`.
 
+To build the release archives without pushing a tag or creating a GitHub draft:
+
+```bash
+bash scripts/draft-release.sh 2.6.9 --build-only
+```
+
+This requires a clean checkout and creates (or reuses) the local tag, but does
+not query GitHub releases or create release notes. Initializing a missing
+submodule may still require network access. You can later run the normal
+release command to reuse the tag if it still points at HEAD.
+
 ```bash
 bash scripts/draft-release.sh 2.6.9
 ```

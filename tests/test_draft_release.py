@@ -90,6 +90,30 @@ fi
             preview = subprocess.check_output(command + ['--dry-run'], cwd=repo, env=env, text=True)
             self.assertIn('Explain the compatibility change.', preview)
             self.assertNotIn('1.0.1', git('tag').splitlines())
+            previous_commands = log.read_text()
+            git('remote', 'remove', 'origin')
+            local = subprocess.run(command + ['--build-only'], cwd=repo, env=env,
+                                   check=True, capture_output=True, text=True)
+            self.assertIn('was not pushed', local.stdout)
+            self.assertEqual(log.read_text(), previous_commands)
+            self.assertEqual(git('rev-parse', 'HEAD'), git('rev-parse', '1.0.1^{commit}'))
+            out = repo / 'dist/release-1.0.1'
+            self.assertEqual(hashlib.sha256((out / 'OctoPrint-GPX.tar.gz').read_bytes()).digest(),
+                             hashlib.sha256((out / 'OctoPrint-GPX.tgz').read_bytes()).digest())
+            self.assertFalse((out / 'release-notes.md').exists())
+            subprocess.run(command + ['--build-only'], cwd=repo, env=env,
+                           check=True, capture_output=True, text=True)
+            self.assertEqual(log.read_text(), previous_commands)
+            for args in (['--dry-run'], ['--previous', '1.0.0']):
+                failed = subprocess.run(command + ['--build-only'] + args, cwd=repo, env=env,
+                                        capture_output=True, text=True)
+                self.assertNotEqual(failed.returncode, 0)
+                self.assertIn('cannot be combined', failed.stderr)
+            failed = subprocess.run(['bash', 'scripts/draft-release.sh', '1.0.0', '--build-only'],
+                                    cwd=repo, env=env, capture_output=True, text=True)
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertIn('already points at another commit', failed.stderr)
+            git('remote', 'add', 'origin', 'git@github.com:markwal/OctoPrint-GPX')
             wrong_version = dict(env, RELEASE_TEST_VERSION='1.0.0')
             failed = subprocess.run(command, cwd=repo, env=wrong_version, capture_output=True, text=True)
             self.assertNotEqual(failed.returncode, 0)

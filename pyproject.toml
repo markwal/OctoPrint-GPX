@@ -22,7 +22,7 @@ Homepage = "http://github.com/markwal/OctoPrint-GPX"
 GPX = "octoprint_GPX"
 
 [tool.setuptools]
-include-package-data = true
+include-package-data = false
 
 [tool.setuptools_scm]
 
