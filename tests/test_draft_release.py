@@ -30,7 +30,7 @@ class DraftReleaseTest(unittest.TestCase):
             git('remote', 'add', 'origin', 'git@github.com:markwal/OctoPrint-GPX')
             (repo / 'scripts').mkdir()
             shutil.copyfile(script, repo / 'scripts/draft-release.sh')
-            (repo / '.gitignore').write_text('dist/\nGPX/build/\n')
+            (repo / '.gitignore').write_text('dist/\nbuild/\nGPX/build/\n')
             (repo / 'GPX').mkdir()
             configure = repo / 'GPX/configure'
             configure.write_text('#!/bin/sh\nmkdir -p src/shared\necho config > src/shared/config.h\n')
@@ -91,6 +91,17 @@ fi
             self.assertIn('Explain the compatibility change.', preview)
             self.assertNotIn('1.0.1', git('tag').splitlines())
             previous_commands = log.read_text()
+            (repo / 'build').mkdir()
+            python_without_build = tools / 'python-without-build'
+            python_without_build.write_text('#!/bin/sh\nexec "$RELEASE_TEST_PYTHON" -S "$@"\n')
+            python_without_build.chmod(0o755)
+            missing_build = dict(env, PYTHON=str(python_without_build), PYTHONPATH='',
+                                 RELEASE_TEST_PYTHON=sys.executable)
+            failed = subprocess.run(command + ['--build-only'], cwd=repo, env=missing_build,
+                                    capture_output=True, text=True)
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertIn('needs the build package', failed.stderr)
+            self.assertNotIn('1.0.1', git('tag').splitlines())
             git('remote', 'remove', 'origin')
             local = subprocess.run(command + ['--build-only'], cwd=repo, env=env,
                                    check=True, capture_output=True, text=True)

@@ -80,7 +80,8 @@ if ! "$build_only"; then
 fi
 python=${PYTHON:-python3}
 if [[ -z ${PYTHON:-} && -x env/bin/python ]]; then python=env/bin/python; fi
-"$python" -c 'import build' || die 'Selected Python needs the build package (python -m pip install build).'
+"$python" -c 'import importlib.util, sys; sys.exit(importlib.util.find_spec("build.__main__") is None)' 2>/dev/null ||
+    die "Selected Python needs the build package; run: $python -m pip install build"
 git submodule update --init --recursive
 [[ -z $(git status --porcelain --untracked-files=normal) ]] || die 'Submodules are dirty.'
 mkdir -p GPX/build
