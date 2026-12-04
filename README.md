@@ -53,9 +53,11 @@ FlashForge Creator Pro running Sailfish 7.7
 
 ## Preparing a release (Linux / WSL)
 
-Install GitHub CLI (`gh`) and authenticate with `gh auth login`. Use a Python
-environment with setuptools installed; the script uses `env/bin/python` if it
-exists, or `python3`. Set `PYTHON` to select another interpreter.
+Install GitHub CLI (`gh`) and authenticate with `gh auth login`. Install the
+Python build frontend with `python -m pip install build`; the script uses
+`env/bin/python` if it exists, or `python3`. Set `PYTHON` to select another
+interpreter with `build` installed. The frontend installs the project's build
+dependencies in an isolated environment.
 
 Commit the release changes, fetch tags, then preview the release notes:
 

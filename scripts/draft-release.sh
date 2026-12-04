@@ -10,7 +10,7 @@ Tags HEAD, builds source assets, pushes the tag to origin, and creates a
 GitHub draft release in markwal/OctoPrint-GPX. VERSION must be X.Y.Z (no v).
 The default comparison is GitHub's latest published release.
 --dry-run prints commit-based notes without changing tags or building/uploading.
-Set PYTHON to a Python with setuptools installed (default: env/bin/python,
+Set PYTHON to a Python with build installed (default: env/bin/python,
 if present, otherwise python3). Requires git, gh, a C compiler, and gh login.
 EOF
 }
@@ -68,7 +68,7 @@ if gh release view "$version" --repo "$repo" >/dev/null 2>&1; then
 fi
 python=${PYTHON:-python3}
 if [[ -z ${PYTHON:-} && -x env/bin/python ]]; then python=env/bin/python; fi
-"$python" -c 'import setuptools' || die 'Selected Python needs setuptools.'
+"$python" -c 'import build' || die 'Selected Python needs the build package (python -m pip install build).'
 git submodule update --init --recursive
 [[ -z $(git status --porcelain --untracked-files=normal) ]] || die 'Submodules are dirty.'
 mkdir -p GPX/build
@@ -81,28 +81,27 @@ if git show-ref --verify --quiet "refs/tags/$version"; then
 else
     git tag -a "$version" "$commit" -m "Release $version"
 fi
-actual=$("$python" setup.py --version | tail -n 1)
-[[ "$actual" == "$version" ]] || die "Versioneer reports $actual, expected $version."
 out="dist/release-$version"
 mkdir -p "$out"
 notes > "$out/release-notes.md"
-# Old distutils can leave this generated file behind; preserve a preexisting one.
-had_manifest=false
-[[ ! -e MANIFEST ]] || had_manifest=true
-cleanup() { if ! "$had_manifest"; then rm -f -- MANIFEST; fi; }
-trap cleanup EXIT
-"$python" setup.py sdist --formats=gztar --dist-dir "$out"
-cp "$out/OctoPrint-GPX-$version.tar.gz" "$out/OctoPrint-GPX.tar.gz"
-cp "$out/OctoPrint-GPX.tar.gz" "$out/OctoPrint-GPX.tgz"
-"$python" - "$out/OctoPrint-GPX.tar.gz" "$version" <<'PY'
-import sys, tarfile
-with tarfile.open(sys.argv[1]) as archive:
-    root = 'OctoPrint-GPX-' + sys.argv[2] + '/'
-    for path in ('PKG-INFO', 'setup.py', 'GPX/src/pymodule/gpxmodule.c',
-                 'GPX/build/src/shared/config.h'):
-        archive.getmember(root + path)
-    metadata = archive.extractfile(root + 'PKG-INFO').read().decode()
-    assert 'Version: ' + sys.argv[2] + '\n' in metadata
+"$python" - "$out" "$version" <<'PY'
+from pathlib import Path
+import shutil, subprocess, sys, tarfile, tempfile
+
+out, version = Path(sys.argv[1]), sys.argv[2]
+with tempfile.TemporaryDirectory(prefix='gpx-release-') as directory:
+    subprocess.run([sys.executable, '-m', 'build', '--sdist', '--outdir', directory], check=True)
+    source = Path(directory) / ('octoprint_gpx-' + version + '.tar.gz')
+    with tarfile.open(source) as archive:
+        root = 'octoprint_gpx-' + version + '/'
+        for path in ('PKG-INFO', 'setup.py', 'GPX/src/pymodule/gpxmodule.c',
+                     'GPX/src/gpx/winsio.c', 'GPX/build/src/shared/config.h'):
+            archive.getmember(root + path)
+        metadata = archive.extractfile(root + 'PKG-INFO').read().decode()
+        if 'Version: ' + version + '\n' not in metadata:
+            raise SystemExit('Source distribution version does not match release tag ' + version)
+    for name in (source.name, 'OctoPrint-GPX.tar.gz', 'OctoPrint-GPX.tgz'):
+        shutil.copyfile(source, out / name)
 PY
 [[ $(git rev-parse HEAD) == "$commit" ]] || die 'HEAD changed during the build.'
 git push origin "refs/tags/$version:refs/tags/$version"

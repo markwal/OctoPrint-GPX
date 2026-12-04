@@ -1,11 +1,12 @@
 [build-system]
-requires = ["setuptools>=64"]
+requires = ["setuptools>=80", "setuptools-scm>=10,<11"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "OctoPrint-GPX"
 dynamic = ["version"]
 description = "Emulates the gcode printer protocol by translating to/from x3g."
+requires-python = ">=3.9"
 authors = [
     { name = "Mark Walker", email = "markwal@hotmail.com" },
 ]
@@ -22,6 +23,8 @@ GPX = "octoprint_GPX"
 
 [tool.setuptools]
 include-package-data = true
+
+[tool.setuptools_scm]
 
 [tool.setuptools.package-data]
 octoprint_GPX = [

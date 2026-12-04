@@ -3,22 +3,10 @@ import os
 import sys
 import setuptools
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import versioneer
-
-# Versioneer config
-versioneer.VCS = 'git'
-versioneer.versionfile_source = 'octoprint_GPX/_version.py'
-versioneer.versionfile_build = 'octoprint_GPX/_version.py'
-versioneer.tag_prefix = ''
-versioneer.parentdir_prefix = ''
-
 ########################################################################################################################
 
 plugin_identifier = "GPX"
 plugin_package = "octoprint_%s" % plugin_identifier
-plugin_version = versioneer.get_version()
-
 plugin_ext_sources = [
 	'GPX/src/pymodule/gpxmodule.c',
 	'GPX/src/shared/machine_config.c',
@@ -36,10 +24,6 @@ if sys.platform == 'win32':
 ########################################################################################################################
 
 def params():
-	# Our metadata, as defined above
-	version = plugin_version
-	cmdclass = versioneer.get_cmdclass()
-
 	# we only have our plugin package to install
 	packages = [plugin_package]
 

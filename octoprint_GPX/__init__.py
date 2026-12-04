@@ -478,8 +478,7 @@ def __plugin_load__():
 		}
 
 __plugin_name__ = "GPX"
-__plugin_pythoncompat__ = ">=2.7,<4"
+__plugin_pythoncompat__ = ">=3.9,<4"
 
-from ._version import get_versions
-__version__ = get_versions()['version']
-del get_versions
+from importlib.metadata import version
+__version__ = version("OctoPrint-GPX")

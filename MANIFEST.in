@@ -1,8 +1,13 @@
 include *.txt
 recursive-include octoprint_GPX *.js *.jinja2 *.less *.css
-recursive-include GPX *.h
-recursive-exclude GPX/build *
+exclude .gitignore .gitmodules Makefile
+prune scripts
+prune tests
+prune GPX
+recursive-include GPX/src *.h
+include GPX/src/pymodule/gpxmodule.c
+include GPX/src/shared/machine_config.c GPX/src/shared/opt.c
+include GPX/src/gpx/gpx.c GPX/src/gpx/gpx-main.c GPX/src/gpx/gpxresp.c
+include GPX/src/gpx/vector.c GPX/src/gpx/winsio.c
 include GPX/build/src/shared/config.h
-include versioneer.py
-include octoprint_GPX/_version.py
 include README.md
